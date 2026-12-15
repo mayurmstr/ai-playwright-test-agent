@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Example suites (offline, no AI)
+        run: node bin/qa-agent.js run examples/saucedemo --no-ai --exclude-tag ai --workers 4 --retries 1 --report-dir reports/offline
+
+      - name: AI example suite
+        if: env.ANTHROPIC_API_KEY != ''
+        run: node bin/qa-agent.js run examples/saucedemo --tag ai --report-dir reports/ai
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: reports

@@ -1,0 +1,21 @@
+{
+  "name": "ai-playwright-test-agent",
+  "version": "1.0.0",
+  "description": "Write browser tests in plain English. A hybrid rule + Claude engine turns each step into a stable Playwright action, heals broken locators and caches what works.",
+  "type": "module",
+  "bin": { "qa-agent": "bin/qa-agent.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "example": "node bin/qa-agent.js run examples/saucedemo",
+    "example:plan": "node bin/qa-agent.js plan examples/saucedemo"
+  },
+  "keywords": ["playwright", "testing", "e2e", "ai", "claude", "natural-language", "self-healing"],
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "dotenv": "^16.4.5",
+    "playwright": "^1.66.0",
+    "zod": "^4.1.0"
+  }
+}

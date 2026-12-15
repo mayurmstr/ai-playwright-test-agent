@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><title>Fixture App</title></head>
+<body>
+  <h1>Sign in</h1>
+  <form id="f" onsubmit="event.preventDefault(); document.getElementById('welcome').hidden = false; document.getElementById('welcome').textContent = 'Welcome, ' + document.getElementById('user').value;">
+    <label for="user">Email address</label>
+    <input id="user" name="email" type="text">
+    <label for="pass">Password</label>
+    <input id="pass" name="password" type="password">
+    <label><input type="checkbox" id="remember"> Remember me</label>
+    <select data-test="plan-picker"><option>Free</option><option>Pro</option><option>Team</option></select>
+    <button type="submit" data-test="sign-in">Sign in</button>
+  </form>
+  <p id="welcome" hidden></p>
+  <ul><li class="row">One</li><li class="row">Two</li><li class="row">Three</li></ul>
+  <span data-test="total">$42.00</span>
+  <button id="rename" onclick="this.textContent='Continue'; this.removeAttribute('data-test');" data-test="next-step">Next</button>
+</body></html>

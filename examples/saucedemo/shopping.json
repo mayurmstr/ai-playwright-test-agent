@@ -1,0 +1,72 @@
+{
+  "suite": "Shopping",
+  "baseUrl": "{{BASE_URL}}",
+  "variables": {
+    "BASE_URL": "https://www.saucedemo.com",
+    "USERNAME": "standard_user",
+    "PASSWORD": "secret_sauce"
+  },
+  "beforeEach": [
+    "Navigate to {{BASE_URL}}",
+    "Fill \"{{USERNAME}}\" into the \"Username\" field",
+    "Fill \"{{PASSWORD}}\" into the \"Password\" field",
+    "Click the \"Login\" button",
+    "Verify \"Products\" is visible"
+  ],
+  "tests": [
+    {
+      "name": "Catalogue lists six products and sorts by price",
+      "tags": ["smoke", "inventory"],
+      "steps": [
+        "Verify there are 6 \"[data-test=inventory-item]\" items",
+        "Select \"Price (low to high)\" from the \"sort\" dropdown",
+        "Verify the \"inventory-item-price\" text is \"$7.99\"",
+        "Select \"Name (Z to A)\" from the \"sort\" dropdown",
+        "Verify the \"inventory-item-name\" text is \"Test.allTheThings() T-Shirt (Red)\""
+      ]
+    },
+    {
+      "name": "Cart badge tracks added and removed items",
+      "tags": ["regression", "cart"],
+      "steps": [
+        "Click \"add-to-cart-sauce-labs-backpack\"",
+        "Click \"add-to-cart-sauce-labs-bike-light\"",
+        "Verify the \"shopping-cart-badge\" text is \"2\"",
+        "Click \"remove-sauce-labs-backpack\"",
+        "Verify the \"shopping-cart-badge\" text is \"1\"",
+        "Click \"remove-sauce-labs-bike-light\"",
+        "Verify \"shopping-cart-badge\" is not visible"
+      ]
+    },
+    {
+      "name": "Complete checkout end to end",
+      "tags": ["smoke", "checkout"],
+      "steps": [
+        "Click \"add-to-cart-sauce-labs-backpack\"",
+        "Click \"shopping-cart-link\"",
+        "Verify \"Sauce Labs Backpack\" is visible",
+        "Click the \"Checkout\" button",
+        "Fill \"Ada\" into the \"First Name\" field",
+        "Fill \"Lovelace\" into the \"Last Name\" field",
+        "Fill \"10001\" into the \"Zip/Postal Code\" field",
+        "Click the \"Continue\" button",
+        "Store the text of \"subtotal-label\" as SUBTOTAL",
+        "Verify the \"subtotal-label\" text is \"{{SUBTOTAL}}\"",
+        "Verify the \"subtotal-label\" contains \"$29.99\"",
+        "Click the \"Finish\" button",
+        "Verify \"Thank you for your order!\" is visible",
+        "Take a screenshot named \"order-complete\""
+      ]
+    },
+    {
+      "name": "AI-resolved steps (needs Claude)",
+      "tags": ["ai"],
+      "steps": [
+        "Open the product page of the most expensive item",
+        "Put this product into the shopping cart",
+        "Make sure the cart icon now shows one item",
+        "Go back to the product list using the button at the top"
+      ]
+    }
+  ]
+}

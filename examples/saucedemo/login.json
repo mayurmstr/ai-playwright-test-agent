@@ -1,0 +1,50 @@
+{
+  "suite": "Login",
+  "baseUrl": "{{BASE_URL}}",
+  "variables": {
+    "BASE_URL": "https://www.saucedemo.com",
+    "USERNAME": "standard_user",
+    "PASSWORD": "secret_sauce"
+  },
+  "tests": [
+    {
+      "name": "Valid user can log in and out",
+      "tags": ["smoke", "login"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Fill \"{{USERNAME}}\" into the \"Username\" field",
+        "Fill \"{{PASSWORD}}\" into the \"Password\" field",
+        "Click the \"Login\" button",
+        "Verify the URL contains \"inventory\"",
+        "Verify \"Products\" is visible",
+        "Click the \"Open Menu\" button",
+        "Click \"Logout\"",
+        "Verify the \"Login\" button is visible"
+      ]
+    },
+    {
+      "name": "Locked out user sees an error",
+      "tags": ["regression", "login"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Fill \"locked_out_user\" into the \"Username\" field",
+        "Fill \"{{PASSWORD}}\" into the \"Password\" field",
+        "Click the \"Login\" button",
+        "Verify the \"error\" message contains \"Sorry, this user has been locked out\"",
+        "Verify the URL is \"https://www.saucedemo.com/\""
+      ]
+    },
+    {
+      "name": "Empty form shows validation",
+      "tags": ["regression", "login"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Click the \"Login\" button",
+        "Verify the \"error\" message contains \"Username is required\"",
+        "Fill \"{{USERNAME}}\" into the \"Username\" field",
+        "Click the \"Login\" button",
+        "Verify the \"error\" message contains \"Password is required\""
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+node_modules/
+reports/
+.qa-cache/
+.env
+.DS_Store
+test/.tmp-cache/

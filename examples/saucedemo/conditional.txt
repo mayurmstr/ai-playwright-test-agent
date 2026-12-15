@@ -1,0 +1,12 @@
+Test: Conditional steps and keyboard input
+Tags: regression, conditional
+# Plain-text format: one step per line.
+Navigate to "https://www.saucedemo.com"
+If "Accept cookies" is visible, click "Accept cookies"
+Fill "standard_user" into the "Username" field
+Fill "secret_sauce" into the "Password" field
+Press "Enter" in the "Password" field
+Verify the URL contains "inventory"
+If "shopping-cart-badge" is visible, click "shopping-cart-link"
+If "Products" is visible, take a screenshot named "inventory"
+Verify the page title is "Swag Labs"
