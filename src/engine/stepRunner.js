@@ -29,7 +29,7 @@ export class StepError extends Error {
 /** Interpolates every string field of an action (values may use {{VARS}}). */
 function bindVariables(action, scopes) {
   const out = { ...action };
-  for (const key of ['value', 'expected', 'variable']) if (out[key] != null) out[key] = interpolate(out[key], ...scopes);
+  for (const key of ['value', 'expected', 'variable', 'body', 'path', 'exclude']) if (out[key] != null) out[key] = interpolate(out[key], ...scopes);
   if (out.target) out.target = { ...out.target, query: interpolate(out.target.query, ...scopes) };
   return out;
 }

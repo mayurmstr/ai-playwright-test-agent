@@ -32,3 +32,24 @@ test('HTML report escapes content and is self-contained', () => {
   assert.ok(html.includes('bad &lt;x&gt;'));
   assert.ok(!/<link|<script src/.test(html));
 });
+
+test('HTML report shows visual diffs, accessibility violations and API responses', () => {
+  const withExtras = {
+    ...run,
+    results: [{
+      suite: 'X', name: 'extras', tags: [], attempt: 0, status: 'failed', durationMs: 10,
+      steps: [
+        { index: 1, text: 'api', status: 'passed', source: 'rule', api: { method: 'GET', url: 'https://a.test/x', status: 200, body: '{"a":"<b>"}' } },
+        { index: 2, text: 'a11y', status: 'passed', source: 'rule', a11y: { level: 'serious', failing: 0, ignored: 1, violations: [{ id: 'region', impact: 'moderate', help: 'Content in landmarks', helpUrl: 'https://dequeuniversity.com/rules/axe/region', nodes: [{}] }] } },
+        { index: 3, text: 'visual', status: 'failed', source: 'rule', error: 'differs', visual: { status: 'mismatch', ratio: 0.02, threshold: 0.001, expected: 'screenshots/e.png', actual: 'screenshots/a.png', diff: 'screenshots/d.png' } },
+      ],
+    }],
+  };
+  const html = toHtml(withExtras, summarize(withExtras));
+  for (const src of ['screenshots/e.png', 'screenshots/a.png', 'screenshots/d.png']) assert.ok(html.includes(`src="${src}"`), src);
+  assert.match(html, /Expected<\/figcaption>.*Actual<\/figcaption>.*Diff<\/figcaption>/s);
+  assert.match(html, /2\.000% of pixels differ/);
+  assert.match(html, /<code>region<\/code>/);
+  assert.match(html, /GET https:\/\/a\.test\/x<\/code> → <b>200/);
+  assert.ok(html.includes('&lt;b&gt;'), 'response bodies are escaped');
+});

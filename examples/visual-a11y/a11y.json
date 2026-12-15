@@ -1,0 +1,35 @@
+{
+  "suite": "Saucedemo accessibility",
+  "description": "axe-core checks. Saucedemo currently has only moderate-impact violations (page-has-heading-one, region), so the serious-only phrasing passes. The strict check is tagged known-issues and excluded in CI (-x known-issues) until the site fixes them.",
+  "baseUrl": "{{BASE_URL}}",
+  "tags": ["a11y"],
+  "variables": {
+    "BASE_URL": "https://www.saucedemo.com",
+    "USERNAME": "standard_user",
+    "PASSWORD": "secret_sauce"
+  },
+  "tests": [
+    {
+      "name": "Login and inventory pages have no serious accessibility violations",
+      "tags": ["smoke"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Verify the page has no serious accessibility violations",
+        "Fill \"{{USERNAME}}\" into the \"Username\" field",
+        "Fill \"{{PASSWORD}}\" into the \"Password\" field",
+        "Click the \"Login\" button",
+        "Verify \"Products\" is visible",
+        "Verify the page has no serious accessibility violations"
+      ]
+    },
+    {
+      "name": "Login page has no accessibility violations at all",
+      "description": "Fails today: saucedemo has no <h1> and content outside landmarks (both moderate). Kept to show the strict check and its report output.",
+      "tags": ["known-issues"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Verify the page has no accessibility violations"
+      ]
+    }
+  ]
+}

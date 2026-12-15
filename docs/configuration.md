@@ -3,10 +3,14 @@
 ## CLI
 
 ```
-qa-agent run <file-or-dir> [options]
-qa-agent plan <file-or-dir>
+qa-agent run <file-or-dir>... [options]
+qa-agent plan <file-or-dir>...
+qa-agent record <url> [--out file.json] [--name "Test name"]
 qa-agent cache clear
 ```
+
+`run` and `plan` accept several files or directories:
+`qa-agent run examples/saucedemo examples/api`.
 
 | Option | Default | Description |
 |---|---|---|
@@ -23,7 +27,19 @@ qa-agent cache clear
 | `--no-ai` | off | Never call Claude |
 | `--no-cache` | off | Neither read nor write the step cache |
 | `--model <id>` | `claude-opus-5-5` | Claude model |
+| `-u, --update-snapshots` | off | Overwrite visual baselines with the current screenshots instead of comparing |
+| `--visual-threshold <p>` | `0.1` | Percentage of pixels allowed to differ before a visual step fails (`0.5` or `0.5%`; `0` = exact) |
 | `-v, --verbose` | off | Print every step with its resolution |
+
+### `record`
+
+| Option | Default | Description |
+|---|---|---|
+| `-o, --out <file>` | `recording.json` | Where the suite is written |
+| `-n, --name <name>` | `Recorded test` | Test (and suite) name |
+| `-b, --browser <name>` | `chromium` | Browser to record in |
+
+A URL without a scheme gets `https://`.
 
 The exit code is `0` when all tests pass, `1` when any test fails and `2` on a
 configuration or runtime error, so it can gate a CI job.

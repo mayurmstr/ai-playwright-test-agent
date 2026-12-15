@@ -10,16 +10,23 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The official Playwright image (same version as the playwright npm
+    # dependency) has the browsers, system libraries and fonts preinstalled.
+    # Visual baselines (examples/visual-a11y/__screenshots__/*-linux.png) were
+    # generated in this image, so screenshots here match them pixel for pixel.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      HOME: /root
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
 
       - name: Unit and integration tests
         run: npm test
@@ -27,11 +34,22 @@ jobs:
       - name: Example suites (offline, no AI)
         run: node bin/qa-agent.js run examples/saucedemo --no-ai --exclude-tag ai --workers 4 --retries 1 --report-dir reports/offline
 
+      # known-issues: the strict "no accessibility violations" example fails on
+      # saucedemo today (moderate issues only); it is kept as a demo, not a gate.
+      - name: Visual and accessibility examples
+        run: node bin/qa-agent.js run examples/visual-a11y --no-ai --exclude-tag known-issues --workers 4 --retries 1 --report-dir reports/visual-a11y
+
+      # jsonplaceholder.typicode.com is a free third-party service whose write
+      # endpoints intermittently return 502; do not fail the build on it.
+      - name: API examples
+        continue-on-error: true
+        run: node bin/qa-agent.js run examples/api --no-ai --workers 4 --retries 2 --report-dir reports/api
+
       - name: AI example suite
         if: env.ANTHROPIC_API_KEY != ''
         run: node bin/qa-agent.js run examples/saucedemo --tag ai --report-dir reports/ai
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reports

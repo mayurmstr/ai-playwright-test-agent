@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadSuites } from './engine/loader.js';
 import { runSuites } from './engine/testRunner.js';
@@ -7,13 +9,15 @@ import { ClaudeResolver } from './llm/claude.js';
 import { parseStep } from './parser/ruleParser.js';
 import { writeReports } from './report/index.js';
 import { log, paint, setLogLevel } from './util/logger.js';
+import { DEFAULT_VISUAL_THRESHOLD } from './engine/visual.js';
 
 const HELP = `
 qa-agent – plain-English browser tests on Playwright, with Claude for the hard parts
 
 Usage
-  qa-agent run <file-or-dir> [options]    Run test suites
-  qa-agent plan <file-or-dir>             Show how each step will be resolved (no browser)
+  qa-agent run <file-or-dir>... [options] Run test suites
+  qa-agent plan <file-or-dir>...          Show how each step will be resolved (no browser)
+  qa-agent record <url> [options]         Record clicks and typing as a test suite
   qa-agent cache clear                    Delete the step cache
 
 Options
@@ -30,7 +34,13 @@ Options
   --no-ai                  Never call Claude (rule parser + cache only)
   --no-cache               Ignore and do not write the step cache
   --model <id>             Claude model (default claude-opus-5-5)
+  --update-snapshots, -u   Overwrite visual baselines instead of comparing
+  --visual-threshold <p>   Allowed differing pixels in percent (default 0.1)
   --verbose, -v            Show every step and resolution detail
+
+Record options
+  --out, -o <file>         Where to write the suite (default recording.json)
+  --name, -n <name>        Test name (default "Recorded test")
 `;
 
 export async function main(argv = process.argv.slice(2)) {
@@ -51,11 +61,15 @@ export async function main(argv = process.argv.slice(2)) {
       'no-ai': { type: 'boolean', default: false },
       'no-cache': { type: 'boolean', default: false },
       model: { type: 'string' },
+      'update-snapshots': { type: 'boolean', short: 'u', default: false },
+      'visual-threshold': { type: 'string' },
+      out: { type: 'string', short: 'o', default: 'recording.json' },
+      name: { type: 'string', short: 'n', default: 'Recorded test' },
       verbose: { type: 'boolean', short: 'v', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
-  const [command, target] = positionals;
+  const [command, target, ...moreTargets] = positionals;
   if (values.help || !command) { console.log(HELP); return 0; }
   if (values.verbose) setLogLevel('debug');
 
@@ -65,7 +79,9 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   if (!target) { console.log(HELP); return 1; }
-  const suites = loadSuites(target, { tags: values.tag, excludeTags: values['exclude-tag'], grep: values.grep });
+  if (command === 'record') return record(target, values);
+  const filters = { tags: values.tag, excludeTags: values['exclude-tag'], grep: values.grep };
+  const suites = [target, ...moreTargets].flatMap((t) => loadSuites(t, filters));
   if (!suites.length) { log.warn('No tests matched.'); return 1; }
 
   if (command === 'plan') return plan(suites);
@@ -87,6 +103,8 @@ export async function main(argv = process.argv.slice(2)) {
     reportDir: values['report-dir'],
     cache,
     resolver,
+    updateSnapshots: values['update-snapshots'],
+    visualThreshold: parseVisualThreshold(values['visual-threshold']),
   });
   const summary = writeReports(run, values['report-dir'], { resolver, cache });
 
@@ -96,6 +114,48 @@ export async function main(argv = process.argv.slice(2)) {
   if (ai) log.info(paint('dim', `Claude: ${ai.calls} call(s), ${ai.inputTokens} in / ${ai.outputTokens} out tokens, ≈ $${ai.estimatedCostUsd.toFixed(4)}`));
   log.info(paint('dim', `Report: ${values['report-dir']}/index.html · JUnit: ${values['report-dir']}/junit.xml`));
   return tests.failed ? 1 : 0;
+}
+
+/** "0.5" or "0.5%" means half a percent of pixels; returns a fraction. */
+export function parseVisualThreshold(text) {
+  if (text == null || text === '') return DEFAULT_VISUAL_THRESHOLD;
+  const n = Number(String(text).trim().replace(/%$/, ''));
+  if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error(`--visual-threshold must be a percentage between 0 and 100, got "${text}"`);
+  return n / 100;
+}
+
+async function record(url, values) {
+  const { startRecorder } = await import('./record/recorder.js');
+  const target = /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+  const interrupted = new Promise((resolve) => process.once('SIGINT', () => resolve('interrupted')));
+  const session = await startRecorder({ url: target, browser: values.browser, name: values.name });
+  log.info(`Recording on ${target}. Use the browser, then close it or press Ctrl+C to save.`);
+  const reason = await Promise.race([session.done, interrupted]);
+  const suite = await session.stop();
+  const file = path.resolve(values.out);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(suite, null, 2)}\n`);
+  const steps = suite.tests[0].steps;
+  const rel = path.relative(process.cwd(), file);
+  const shown = rel && !rel.startsWith('..') ? rel : file;
+  log.info(`\n${paint('green', `Saved ${steps.length} step(s)`)} to ${shown} (${reason}).`);
+  for (const step of steps) log.info(paint('dim', `  ${step}`));
+  if (suite.variables) log.warn(`Recorded password values are stored under "variables" (${Object.keys(suite.variables).join(', ')}). Move them to environment variables before committing.`);
+  log.info(paint('dim', `Replay with: qa-agent run ${shown}`));
+  return 0;
+}
+
+/** One-line summary of what a parsed action will do, for `plan`. */
+function planDetail(action) {
+  const t = action.target ? `→ "${action.target.query}" (${action.target.kind})` : '';
+  switch (action.type) {
+    case 'api_request': return `${action.method} ${action.value}${action.body ? ' + body' : ''}`;
+    case 'assert_response_json': return `${action.path} ${action.match} ${action.expected}`;
+    case 'store_response_json': return `${action.path} → {{${action.variable}}}`;
+    case 'assert_screenshot': return `baseline "${action.value}"${t ? ` ${t}` : ' (page)'}`;
+    case 'assert_a11y': return `axe: ${action.value === 'all' ? 'any' : `${action.value}+`} impact${action.exclude ? `, excluding ${action.exclude}` : ''}`;
+    default: return t || (action.value ?? action.expected ?? '');
+  }
 }
 
 function plan(suites) {
@@ -110,8 +170,8 @@ function plan(suites) {
         const action = parseStep(step);
         if (!action) ai++;
         const how = action
-          ? paint('green', action.type.padEnd(14)) + paint('dim', action.target ? `→ "${action.target.query}" (${action.target.kind})` : action.value ?? action.expected ?? '')
-          : paint('magenta', 'Claude'.padEnd(14)) + paint('dim', 'resolved at run time from the page snapshot');
+          ? `${paint('green', action.type.padEnd(22))} ${paint('dim', planDetail(action))}`
+          : `${paint('magenta', 'Claude'.padEnd(22))} ${paint('dim', 'resolved at run time from the page snapshot')}`;
         log.info(`    ${how}  ${paint('dim', '·')} ${step}`);
       }
     }

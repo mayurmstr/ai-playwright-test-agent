@@ -2,6 +2,9 @@
 
 ```
 CLI (src/cli.js)
+ ├─ record/             record mode
+ │   ├─ recorder.js     injected listener script + binding, navigation events
+ │   └─ steps.js        events → plain-English steps (pure, unit-tested)
  └─ loader.js           read JSON / text suites, filter by tag and name
  └─ testRunner.js       one browser, N workers, one isolated context per test
      └─ stepRunner.js   resolve → execute → heal → cache, for every step
@@ -10,6 +13,9 @@ CLI (src/cli.js)
          ├─ snapshot.js       compact view of the page's elements
          ├─ claude.js         Claude resolver / healer (structured output)
          ├─ actions.js        Playwright implementation of each action
+         │   ├─ visual.js     screenshot baselines + pixelmatch diff
+         │   ├─ api.js        HTTP steps on context.request
+         │   └─ a11y.js       axe-core checks
          └─ cache.js          persistent step cache
  └─ report/             HTML dashboard, JUnit XML, results.json
 ```
@@ -106,6 +112,49 @@ for the action schema, and validates it again with Zod.
 - Server-side refusal fallbacks are enabled (`fallbacks: "default"`), and a
   refusal is surfaced as a clear step error.
 - Token usage and estimated cost are tracked per run.
+
+## Visual, API and accessibility steps
+
+These actions are produced by the rule parser only (`RULE_ONLY_ACTIONS`). They
+carry fields the Claude schema does not model (HTTP method, body, JSON path,
+baseline name, impact level), and their phrasings are precise, so the Claude
+action enum excludes them.
+
+- **Visual** (`visual.js`): takes a viewport or element screenshot with
+  animations disabled, compares it with
+  `<suite dir>/__screenshots__/<name>-<browser>-<platform>.png` using
+  pixelmatch (per-pixel colour tolerance 0.1, anti-aliasing ignored) and fails
+  when the share of differing pixels exceeds the threshold. Images of different
+  sizes are compared on the larger canvas, so a size change always fails. A
+  failing comparison is not healed: the element exists, the look changed.
+- **API** (`api.js`): `page.context().request.fetch()`, so cookies are shared
+  with the page. The last response (status, headers, body, parsed JSON) is kept
+  per test in `ctx.exec.api.last`; headers set with `Set request header` live
+  in `ctx.exec.api.headers`.
+- **Accessibility** (`a11y.js`): `AxeBuilder.analyze()` on the current page,
+  then filtering by impact. The step record keeps every violation for the
+  report, including those below the chosen level.
+
+Failed steps can attach data to their report record: an error with a `record`
+property (for example `{ visual }` or `{ a11y }`) is merged into the step
+result, which is how a failing visual step still shows its images.
+
+## Record mode
+
+`recorder.js` launches a browser, exposes a binding with
+`context.exposeBinding` and installs a listener script with
+`context.addInitScript`, so every page and every navigation is covered. The
+script listens in the capture phase for `click`, `input`, `change` and Enter
+`keydown`, and reports a description of the element (tag, type, role, test
+id, label, aria-label, placeholder, text, id, name). Main-frame navigations are
+observed from Node with `framenavigated`.
+
+All wording decisions are in `steps.js`, which has no Playwright dependency:
+target choice, keystroke merging, noise filtering (focus clicks, label clicks,
+the synthetic click a browser fires on implicit form submission, navigations
+within 3 seconds of an action) and quoting. Its tests feed it event objects and
+check that every generated step parses; `test/recorder.test.js` records a real
+headless session and replays the result through the engine.
 
 ## Concurrency and isolation
 

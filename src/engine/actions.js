@@ -1,9 +1,14 @@
 /**
  * Executes a resolved action against a Playwright page.
  * `locator` is a Playwright Locator (or null for page-level actions).
+ * API, visual and accessibility actions live in their own modules; this
+ * switch only dispatches to them.
  */
 import { expect } from 'playwright/test';
 import path from 'node:path';
+import { assertScreenshot } from './visual.js';
+import { assertAccessible } from './a11y.js';
+import * as api from './api.js';
 
 export async function executeAction(page, action, locator, ctx) {
   const timeout = ctx.timeout;
@@ -81,6 +86,14 @@ export async function executeAction(page, action, locator, ctx) {
       const file = await ctx.screenshot(v || 'manual');
       return { screenshot: file };
     }
+    case 'assert_screenshot': return assertScreenshot(page, locator, v, ctx);
+    case 'assert_a11y': return assertAccessible(page, action);
+    case 'api_request': return api.sendRequest(page, action, ctx);
+    case 'api_header': return api.setHeader(action, ctx);
+    case 'assert_response_status': return api.assertStatus(action, ctx);
+    case 'assert_response_body': return api.assertBody(action, ctx);
+    case 'assert_response_json': return api.assertJson(action, ctx);
+    case 'store_response_json': return api.storeJson(action, ctx);
     default:
       throw new Error(`Unsupported action "${action.type}"`);
   }
@@ -89,7 +102,7 @@ export async function executeAction(page, action, locator, ctx) {
 /** Actions that operate on an element and therefore need a locator. */
 export const NEEDS_TARGET = new Set([
   'click', 'dblclick', 'hover', 'check', 'uncheck', 'fill', 'select', 'upload', 'wait_for', 'assert_visible',
-  'assert_text', 'assert_value', 'assert_count', 'assert_state', 'store_text',
+  'assert_text', 'assert_value', 'assert_count', 'assert_state', 'store_text', 'assert_screenshot',
 ]);
 /** Element actions where "no element" is an acceptable outcome. */
 export const TARGET_OPTIONAL = new Set(['press', 'assert_hidden']);

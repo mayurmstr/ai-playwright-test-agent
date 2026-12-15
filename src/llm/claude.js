@@ -14,9 +14,9 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SUPPORTED_ACTIONS } from '../parser/ruleParser.js';
+import { SUPPORTED_ACTIONS, RULE_ONLY_ACTIONS } from '../parser/ruleParser.js';
 
-const LLM_ACTIONS = SUPPORTED_ACTIONS.filter((a) => a !== 'conditional');
+const LLM_ACTIONS = SUPPORTED_ACTIONS.filter((a) => a !== 'conditional' && !RULE_ONLY_ACTIONS.includes(a));
 const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 
 const RESOLVE_SCHEMA = {

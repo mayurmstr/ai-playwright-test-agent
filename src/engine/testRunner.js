@@ -19,7 +19,7 @@ const SOURCE_TAG = { rule: 'rule', cache: 'cache', ai: paint('magenta', 'AI') };
 export async function runSuites(suites, options) {
   const {
     browser: browserName = 'chromium', headed = false, workers = 2, retries = 0, reportDir = 'reports',
-    screenshots = 'failure', timeout = 10000, cache, resolver,
+    screenshots = 'failure', timeout = 10000, cache, resolver, updateSnapshots = false, visualThreshold,
   } = options;
   fs.mkdirSync(path.join(reportDir, 'screenshots'), { recursive: true });
   fs.mkdirSync(path.join(reportDir, 'traces'), { recursive: true });
@@ -34,7 +34,10 @@ export async function runSuites(suites, options) {
   const results = await runPool(jobs, workers, async ({ suite, test }) => {
     let result;
     for (let attempt = 0; attempt <= retries; attempt++) {
-      result = await runTest(browser, stepRunner, suite, test, { reportDir, screenshots, timeout, attempt });
+      result = await runTest(browser, stepRunner, suite, test, {
+        reportDir, screenshots, timeout, attempt,
+        visual: { browser: browserName, update: updateSnapshots, threshold: visualThreshold },
+      });
       if (result.status === 'passed') break;
     }
     const retried = result.attempt > 0 ? paint('yellow', ` (attempt ${result.attempt + 1})`) : '';
@@ -53,7 +56,7 @@ export async function runSuites(suites, options) {
   return { startedAt, finishedAt: new Date(), browser: browserName, results };
 }
 
-async function runTest(browser, stepRunner, suite, test, { reportDir, screenshots, timeout, attempt }) {
+async function runTest(browser, stepRunner, suite, test, { reportDir, screenshots, timeout, attempt, visual }) {
   const vars = Object.fromEntries(Object.entries(suite.variables || {}).map(([k, v]) => [k, interpolate(String(v), process.env)]));
   const store = {};
   const scopes = [store, vars, process.env];
@@ -73,7 +76,10 @@ async function runTest(browser, stepRunner, suite, test, { reportDir, screenshot
 
   const ctx = {
     suite: suite.suite, test: test.name, vars, store, scopes,
-    exec: { timeout, navigationTimeout: 30000, baseUrl, baseDir: suite.baseDir, store, screenshot },
+    exec: {
+      timeout, navigationTimeout: 30000, baseUrl, baseDir: suite.baseDir, store, screenshot,
+      reportDir, testId: id, visual, api: { headers: {}, last: null },
+    },
   };
 
   const allSteps = [...(suite.beforeEach || []).map((s) => ({ text: s, setup: true })), ...test.steps.map((s) => ({ text: s }))];
@@ -88,13 +94,14 @@ async function runTest(browser, stepRunner, suite, test, { reportDir, screenshot
     try {
       const r = await stepRunner.run(page, ctx, step.text);
       const record = { index: i + 1, text: display, setup: step.setup, status: r.skipped ? 'skipped' : 'passed', durationMs: Date.now() - t0, ...r };
-      if (screenshots === 'all') record.screenshot = await screenshot(`step-${i + 1}`);
+      // API-only tests never open a page; a blank screenshot would only add noise.
+      if (screenshots === 'all' && page.url() !== 'about:blank') record.screenshot = await screenshot(`step-${i + 1}`);
       steps.push(record);
     } catch (error) {
       failed = true;
       steps.push({
         index: i + 1, text: display, setup: step.setup, status: 'failed', durationMs: Date.now() - t0,
-        ...(error.step || {}), error: maskSecrets(error.message, [vars, process.env]), details: error.details,
+        ...(error.step || {}), ...(error.record || {}), error: maskSecrets(error.message, [vars, process.env]), details: error.details,
         screenshot: screenshots !== 'off' ? await screenshot(`failed-step-${i + 1}`) : undefined,
       });
     }

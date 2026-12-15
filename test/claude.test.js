@@ -25,6 +25,9 @@ test('resolveStep sends a structured-output request with fallbacks and parses th
   assert.equal(req.fallbacks, 'default');
   assert.deepEqual(req.betas, ['server-side-fallback-2026-07-01']);
   assert.equal(req.output_config.format.type, 'json_schema');
+  const actions = req.output_config.format.schema.properties.action.enum;
+  assert.ok(actions.includes('click') && !actions.includes('conditional'));
+  assert.ok(!actions.includes('api_request') && !actions.includes('assert_screenshot') && !actions.includes('assert_a11y'), 'rule-only actions are not offered to Claude');
   assert.equal(req.output_config.effort, 'low');
   assert.equal(r.usage.calls, 1);
   assert.equal(r.usage.inputTokens, 1000);

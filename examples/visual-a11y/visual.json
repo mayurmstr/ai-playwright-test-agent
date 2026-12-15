@@ -1,0 +1,38 @@
+{
+  "suite": "Saucedemo visual",
+  "description": "Visual regression. Baselines live in __screenshots__/ next to this file, one per browser and OS. The first run creates them; run with --update-snapshots after an intended UI change.",
+  "baseUrl": "{{BASE_URL}}",
+  "tags": ["visual"],
+  "variables": {
+    "BASE_URL": "https://www.saucedemo.com",
+    "USERNAME": "standard_user",
+    "PASSWORD": "secret_sauce"
+  },
+  "tests": [
+    {
+      "name": "Login page looks unchanged",
+      "tags": ["smoke"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Verify the \"Login\" button is visible",
+        "Verify the page matches the screenshot \"login-page\"",
+        "Verify the \".login_logo\" element matches the screenshot \"login-logo\"",
+        "Verify the \"login-button\" element matches the screenshot \"login-button\""
+      ]
+    },
+    {
+      "name": "Inventory header looks unchanged",
+      "tags": ["regression"],
+      "steps": [
+        "Navigate to {{BASE_URL}}",
+        "Fill \"{{USERNAME}}\" into the \"Username\" field",
+        "Fill \"{{PASSWORD}}\" into the \"Password\" field",
+        "Click the \"Login\" button",
+        "Verify \"Products\" is visible",
+        "Verify the \"primary-header\" element matches the screenshot \"inventory-header\"",
+        "Verify the \"inventory-item-name\" text is \"Sauce Labs Backpack\"",
+        "Verify the \"[data-test=inventory-item]:first-child\" element matches the screenshot \"first-product\""
+      ]
+    }
+  ]
+}

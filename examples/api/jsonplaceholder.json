@@ -1,0 +1,52 @@
+{
+  "suite": "JSONPlaceholder API",
+  "description": "API steps against https://jsonplaceholder.typicode.com. No page is opened; requests use the test's browser context, so they would share cookies with UI steps.",
+  "tags": ["api"],
+  "variables": {
+    "API": "https://jsonplaceholder.typicode.com"
+  },
+  "tests": [
+    {
+      "name": "Read a post",
+      "tags": ["smoke"],
+      "steps": [
+        "Send GET request to \"{{API}}/posts/1\"",
+        "Verify the response status is 200",
+        "Verify the response body contains \"title\"",
+        "Verify the response JSON \"userId\" is \"1\"",
+        "Verify the response JSON \"id\" is 1",
+        "Store the response JSON \"title\" as TITLE",
+        "Verify the response JSON \"title\" is \"{{TITLE}}\""
+      ]
+    },
+    {
+      "name": "Create a post and read back fields",
+      "tags": ["regression"],
+      "steps": [
+        "Set request header \"X-Client\" to \"qa-agent\"",
+        "Send POST request to \"{{API}}/posts\" with body '{\"title\":\"qa-agent\",\"body\":\"hello\",\"userId\":1}'",
+        "Verify the response status is 201",
+        "Verify the response JSON \"title\" is \"qa-agent\"",
+        "Store the response JSON \"id\" as POST_ID",
+        "Verify the response JSON \"id\" is \"{{POST_ID}}\""
+      ]
+    },
+    {
+      "name": "Nested paths, arrays and errors",
+      "tags": ["regression"],
+      "steps": [
+        "Send GET request to \"{{API}}/users/1\"",
+        "Verify the response JSON \"address.city\" is \"Gwenborough\"",
+        "Verify the response JSON \"company.name\" contains \"Romaguera\"",
+        "Send GET request to \"{{API}}/posts/1/comments\"",
+        "Verify the response JSON \"length\" is 5",
+        "Verify the response JSON \"0.postId\" is 1",
+        "Verify the response JSON \"[1].email\" contains \"@\"",
+        "Send GET request to \"{{API}}/posts/9999\"",
+        "Verify the response status is 404",
+        "Send DELETE request to \"{{API}}/posts/1\"",
+        "Verify the response status is 200"
+      ]
+    }
+  ]
+}

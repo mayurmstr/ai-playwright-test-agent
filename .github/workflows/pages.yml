@@ -1,0 +1,60 @@
+name: Pages
+
+# Publishes a live HTML report of the offline example suites to
+# https://mayurmstr.github.io/ai-playwright-test-agent/ on every push to main.
+# Enable it once under Settings → Pages → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # One run, one dashboard: UI, API, visual and accessibility suites.
+      # A failing test still publishes the report (that is what it is for).
+      - name: Run offline example suites
+        continue-on-error: true
+        run: >
+          node bin/qa-agent.js run examples/saucedemo examples/api examples/visual-a11y
+          --no-ai --exclude-tag ai --exclude-tag known-issues
+          --workers 4 --retries 2 --screenshots all --report-dir reports
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: reports
+
+  deploy:
+    needs: report
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
