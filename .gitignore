@@ -4,3 +4,6 @@ reports/
 .env
 .DS_Store
 test/.tmp-cache/
+
+# A global ignore rule on this machine excludes "report"; keep the source folder
+!src/report/
